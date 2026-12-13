@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>光帆探測器｜雷射光帆推進模擬</title>
+<style>
+:root{--bg:#070b16;--panel:#101830;--panel2:#16203f;--ink:#e8ecf8;--mut:#9aa7c7;--acc:#ffd166;--acc2:#6ee7ff;--bad:#ff7b7b;--good:#7bf1a8;--line:#26335c}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1000px 500px at 80% -10%,#1b2a5e,var(--bg));color:var(--ink);font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:clamp(24px,5vw,38px);margin:.2em 0}.sub{color:var(--mut);max-width:760px}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}@media(min-width:860px){.grid{grid-template-columns:380px 1fr}}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{font-size:17px;margin:0 0 10px;color:var(--acc)}
+label{display:block;font-size:14px;margin:12px 0 2px}label b{float:right;color:var(--acc2);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button{background:#1d2a52;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:7px 13px;cursor:pointer;font-size:14px}
+button:hover,button.on{background:var(--acc);color:#1a1405;border-color:var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:#0b1226;border:1px solid var(--line);border-radius:10px;padding:10px}
+.stat .k{font-size:12px;color:var(--mut)}.stat .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat .u{font-size:12px;color:var(--mut)}
+canvas{width:100%;height:auto;display:block;background:#05080f;border:1px solid var(--line);border-radius:10px}
+.note{font-size:13px;color:var(--mut)}.warn{color:var(--bad)}.ok{color:var(--good)}
+#verdict{font-size:16px;font-weight:600;margin:8px 0}
+details{margin-top:12px}summary{cursor:pointer;color:var(--acc2)}
+code{color:var(--acc2)}footer{margin-top:22px;font-size:13px;color:var(--mut);border-top:1px solid var(--line);padding-top:12px}
+.legend{font-size:13px;color:var(--mut)}.sw{display:inline-block;width:18px;height:3px;vertical-align:middle;margin:0 4px}
+</style>
+</head>
+<body>
+<main>
+<h1>⛵ 光帆探測器</h1>
+<p class="sub">地面雷射陣列把光打在超薄反射帆上，靠<b>光子壓力</b>把克級探測器加速到光速的百分之幾十，飛向比鄰星（Proxima Centauri）。調整雷射功率、陣列口徑、帆面與質量，看相對論效應與光束發散如何限制它。</p>
+
+<div class="presets" id="presets">
+<button data-p="starshot" class="on">突破攝星 Starshot 式</button>
+<button data-p="modest">保守版（10 GW）</button>
+<button data-p="giant">巨型陣列（1 TW）</button>
+<button data-p="heavy">重型探測器（100 g）</button>
+</div>
+
+<div class="grid">
+<section class="card">
+<h2>⚙️ 參數</h2>
+<label>雷射功率 <b id="vPower"></b></label>
+<input type="range" id="sPower" min="8" max="13" step="0.01" value="11">
+<label>雷射陣列口徑 <b id="vArray"></b></label>
+<input type="range" id="sArray" min="1" max="4" step="0.01" value="3.602">
+<label>雷射波長 <b id="vLambda"></b></label>
+<input type="range" id="sLambda" min="400" max="2000" step="10" value="1064">
+<label>帆面直徑 <b id="vSail"></b></label>
+<input type="range" id="sSail" min="0.3" max="2" step="0.01" value="0.602">
+<label>帆面面密度 <b id="vAreal"></b></label>
+<input type="range" id="sAreal" min="-2" max="1" step="0.01" value="-1">
+<label>探測器（晶片）質量 <b id="vChip"></b></label>
+<input type="range" id="sChip" min="-1" max="3" step="0.01" value="0">
+<label>帆面反射率 R <b id="vRefl"></b></label>
+<input type="range" id="sRefl" min="0.5" max="0.99999" step="0.00001" value="0.99999">
+<label>帆面紅外放射率 ε <b id="vEmis"></b></label>
+<input type="range" id="sEmis" min="0.05" max="1" step="0.01" value="0.5">
+<label>目標巡航速度 <b id="vBeta"></b></label>
+<input type="range" id="sBeta" min="0.01" max="0.9" step="0.005" value="0.2">
+<label>目的地距離 <b id="vDest"></b></label>
+<input type="range" id="sDest" min="0.6" max="1.7" step="0.001" value="0.628">
+<div class="presets" id="dests">
+<button data-d="4.246" class="on">比鄰星 4.25 ly</button>
+<button data-d="5.96">巴納德星 5.96 ly</button>
+<button data-d="11.9">鯨魚座 τ 11.9 ly</button>
+<button data-d="39.46">TRAPPIST-1 39.5 ly</button>
+</div>
+<p class="note">簡化標示：假設光束完美聚焦、指向無誤差、帆面正對光束且不變形；光斑用均勻圓盤近似（非高斯）；未計星際塵埃撞擊、帆面燒蝕與姿態控制。目的地為<b>飛掠（flyby）</b>，本模型不含減速——到站無法停下。</p>
+</section>
+
+<section>
+<div class="card">
+<h2>📡 加速結果</h2>
+<div id="verdict"></div>
+<div class="stats">
+<div class="stat"><div class="k">總質量（帆＋晶片）</div><div class="v" id="rMass">–</div></div>
+<div class="stat"><div class="k">初始推力 F=(1+R)P/c</div><div class="v" id="rForce">–</div></div>
+<div class="stat"><div class="k">初始加速度</div><div class="v" id="rAccel">–</div></div>
+<div class="stat"><div class="k">達到巡航速度所需時間</div><div class="v" id="rTime">–</div></div>
+<div class="stat"><div class="k">加速距離</div><div class="v" id="rDist">–</div></div>
+<div class="stat"><div class="k">雷射總耗能</div><div class="v" id="rEnergy">–</div></div>
+<div class="stat"><div class="k">能量效率（動能／雷射能）</div><div class="v" id="rEff">–</div></div>
+<div class="stat"><div class="k">帆面峰值溫度（輻射平衡）</div><div class="v" id="rTemp">–</div></div>
+<div class="stat"><div class="k">光斑＝帆面距離（發散極限）</div><div class="v" id="rDiff">–</div></div>
+<div class="stat"><div class="k">巡航動能</div><div class="v" id="rKE">–</div></div>
+</div>
+</div>
+<div class="card" style="margin-top:14px">
+<h2>🛸 航程（飛掠）</h2>
+<div class="stats">
+<div class="stat"><div class="k">地球系總航程時間</div><div class="v" id="rEarth">–</div></div>
+<div class="stat"><div class="k">探測器固有時間（時間膨脹）</div><div class="v" id="rShip">–</div></div>
+<div class="stat"><div class="k">訊號回傳延遲（單程）</div><div class="v" id="rSignal">–</div></div>
+<div class="stat"><div class="k">巡航 γ 因子</div><div class="v" id="rGamma">–</div></div>
+</div>
+<p class="legend"><span class="sw" style="background:#ffd166"></span>速度 β（光速比例）　<span class="sw" style="background:#6ee7ff"></span>光束攔截比例（發散損失）　橫軸：距地球距離（AU，對數）</p>
+<canvas id="chart" width="900" height="360"></canvas>
+<details>
+<summary>物理公式與簡化說明</summary>
+<p class="note">
+光子動量 p=E/c。完美反射、靜止帆面：推力 <code>F=2P/c</code>；反射率 R 時 <code>F=(1+R)P/c</code>。<br>
+帆以 β=v/c 遠離時，反射光紅移：反射光子能量變為入射的 (1−β)/(1+β)，且光子抵達率再降 (1−β) 倍，故
+<code>F = (1+R)/2 · (2P/c) · (1−β)/(1+β)</code>（R=1 時即 Forward 的相對論光帆公式）——速度越接近光速，推力越趨近於零，這是光帆的根本上限。<br>
+繞射發散半角 <code>θ ≈ 1.22λ/D</code>（圓形陣列 Airy 盤）；距離 x 處光斑半徑 ≈ θx，攔截比例 = min(1, A帆/(π(θx)²))，均勻光斑近似。<br>
+運動方程式以相對論動量積分：<code>d(γβ)/dt = F/(mc)</code>，自適應步進數值積分至目標 β（或時間/距離上限）。<br>
+帆面溫度由吸收功率 (1−R)P攔截 與雙面輻射 2εσAT⁴ 平衡估計；未計熱傳導與材料熔點隨溫度變化。<br>
+巡航段：地球系時間 ≈ 距離/(βc)；探測器固有時間除以 γ。加速段固有時間以 ∫dt/γ 數值積分。
+</p>
+</details>
+</div>
+</section>
+</div>
+
+<footer>
+<b>免責聲明</b>：本頁為非營利教育模擬，數值為教學模型估計，含上文明示之簡化（完美聚焦、均勻光斑、無塵埃/燒蝕/姿態動力學、無減速段），不代表任何實際任務設計或工程可行性評估。「突破攝星」預設僅為公開文獻量級參數的近似。
+</footer>
+</main>
+<script>
+"use strict";
+const C=299792458, AU=149597870700, LY=C*365.25*86400, SIGMA=5.670374419e-8, G0=9.80665;
+const $=id=>document.getElementById(id);
+const state={powerW:1e11,arrayM:4000,lambdaNm:1064,sailM:4,arealGm2:0.1,chipG:1,refl:0.99999,emis:0.5,targetBeta:0.2,destLy:4.246};
+
+function gamma(beta){return 1/Math.sqrt(1-beta*beta)}
+function photonForce(powerW,refl,beta){ // relativistic, receding mirror, fully intercepted emitted power
+  return (1+refl)/2*(2*powerW/C)*(1-beta)/(1+beta);
+}
+function divergenceRad(lambdaM,arrayM){return 1.22*lambdaM/arrayM}
+function spotRadiusM(xM,lambdaM,arrayM){return divergenceRad(lambdaM,arrayM)*xM}
+function interceptFraction(xM,sailAreaM2,lambdaM,arrayM){
+  const r=spotRadiusM(xM,lambdaM,arrayM); if(r<=0)return 1;
+  return Math.min(1,sailAreaM2/(Math.PI*r*r));
+}
+function sailAreaM2(sailM){return Math.PI*sailM*sailM/4}
+function totalMassKg(p){return (p.chipG+p.arealGm2*sailAreaM2(p.sailM))/1000}
+function equilibriumTempK(absorbedW,areaM2,emis){
+  if(absorbedW<=0)return 0;
+  return Math.pow(absorbedW/(2*emis*SIGMA*areaM2),0.25);
+}
+function kineticJ(massKg,beta){return (gamma(beta)-1)*massKg*C*C}
+function cruiseTimes(beta,destLy){ // constant-speed leg only
+  const earthYr=destLy/beta; return {earthYr,shipYr:earthYr/gamma(beta),gamma:gamma(beta)};
+}
+
+function simulate(p){
+  const area=sailAreaM2(p.sailM), mass=totalMassKg(p), lambdaM=p.lambdaNm*1e-9;
+  const destM=p.destLy*LY;
+  let x=0,t=0,tau=0,u=0; // u = gamma*beta
+  const betaOf=uu=>uu/Math.sqrt(1+uu*uu);
+  let beta=0,peakTemp=0,steps=0;
+  const traj=[{x:0,beta:0,frac:1,t:0}];
+  const maxT=200*365.25*86400;
+  let reached=false;
+  while(steps++<400000){
+    beta=betaOf(u);
+    if(beta>=p.targetBeta){reached=true;break}
+    if(t>maxT||x>destM)break;
+    const frac=interceptFraction(x,area,lambdaM,p.arrayM);
+    const F=photonForce(p.powerW*frac,p.refl,beta);
+    const dudt=F/(mass*C); // d(gamma beta)/dt
+    // adaptive dt: limit dBeta-ish and fractional distance growth
+    let dt=0.002/Math.max(dudt,1e-30);            // ~0.002 in u per step
+    dt=Math.min(dt,Math.max(1,x*0.02/Math.max(beta*C,1))); // resolve divergence falloff
+    dt=Math.min(dt,86400*30); dt=Math.max(dt,1e-4);
+    // midpoint step
+    const uMid=u+dudt*dt/2, betaMid=betaOf(uMid), xMid=x+beta*C*dt/2;
+    const fracMid=interceptFraction(xMid,area,lambdaM,p.arrayM);
+    const FMid=photonForce(p.powerW*fracMid,p.refl,betaMid);
+    const dudtMid=FMid/(mass*C);
+    const pAbs=(1-p.refl)*p.powerW*fracMid*(1-betaMid);
+    peakTemp=Math.max(peakTemp,equilibriumTempK(pAbs,area,p.emis));
+    x+=betaMid*C*dt; tau+=dt/gamma(betaMid); t+=dt; u+=dudtMid*dt;
+    if(traj.length<2||Math.log10(Math.max(x,1))>Math.log10(Math.max(traj[traj.length-1].x,1))+0.02)
+      traj.push({x,beta:betaOf(u),frac:interceptFraction(x,area,lambdaM,p.arrayM),t});
+  }
+  beta=betaOf(u);
+  traj.push({x,beta,frac:interceptFraction(x,area,lambdaM,p.arrayM),t});
+  const laserJ=p.powerW*t, ke=kineticJ(mass,beta);
+  const remainM=Math.max(0,destM-x);
+  const cruiseEarthS=beta>0?remainM/(beta*C):Infinity;
+  return {massKg:mass,areaM2:area,reached,beta,tAccelS:t,tauAccelS:tau,xAccelM:x,
+    laserJ,keJ:ke,efficiency:laserJ>0?ke/laserJ:0,peakTempK:peakTemp,
+    diffLimitM:Math.sqrt(area/Math.PI)/divergenceRad(lambdaM,p.arrayM),
+    earthTotalYr:(t+cruiseEarthS)/(365.25*86400),
+    shipTotalYr:(tau+cruiseEarthS/gamma(Math.max(beta,1e-9)))/(365.25*86400),
+    gamma:gamma(beta),traj,
+    initialForceN:photonForce(p.powerW,p.refl,0)};
+}
+
+const fmt=(v,d=2)=>v.toLocaleString("zh-Hant",{maximumFractionDigits:d,minimumFractionDigits:0});
+function fmtTime(s){
+  if(!isFinite(s))return "∞";
+  if(s<120)return fmt(s,1)+" 秒"; if(s<7200)return fmt(s/60,1)+" 分鐘";
+  if(s<86400*2)return fmt(s/3600,1)+" 小時"; if(s<86400*730)return fmt(s/86400,1)+" 天";
+  return fmt(s/(365.25*86400),2)+" 年";
+}
+function fmtEnergy(j){
+  const twh=j/3.6e15;
+  if(twh>=1)return fmt(twh,2)+" TWh";
+  if(j>=3.6e12)return fmt(j/3.6e12,2)+" GWh";
+  if(j>=3.6e9)return fmt(j/3.6e9,2)+" MWh";
+  return fmt(j/3.6e6,2)+" kWh";
+}
+let last=null;
+function render(){
+  const p=state, r=simulate(p); last=r;
+  $("vPower").textContent=p.powerW>=1e12?fmt(p.powerW/1e12,2)+" TW":fmt(p.powerW/1e9,1)+" GW";
+  $("vArray").textContent=p.arrayM>=1000?fmt(p.arrayM/1000,2)+" km":fmt(p.arrayM,0)+" m";
+  $("vLambda").textContent=fmt(p.lambdaNm,0)+" nm";
+  $("vSail").textContent=fmt(p.sailM,2)+" m（"+fmt(r.areaM2,1)+" m²）";
+  $("vAreal").textContent=fmt(p.arealGm2,3)+" g/m²";
+  $("vChip").textContent=fmt(p.chipG,2)+" g";
+  $("vRefl").textContent=(p.refl*100).toFixed(p.refl>0.999?3:2)+"%";
+  $("vEmis").textContent=fmt(p.emis,2);
+  $("vBeta").textContent=fmt(p.targetBeta,3)+" c（"+fmt(p.targetBeta*C/1000,0)+" km/s）";
+  $("vDest").textContent=fmt(p.destLy,2)+" 光年";
+  $("rMass").innerHTML=fmt(r.massKg*1000,2)+' <span class="u">g</span>';
+  $("rForce").innerHTML=fmt(r.initialForceN,1)+' <span class="u">N</span>';
+  const a0=r.initialForceN/r.massKg;
+  $("rAccel").innerHTML=fmt(a0/G0,0)+' <span class="u">g</span>';
+  $("rTime").textContent=r.reached?fmtTime(r.tAccelS):"未達目標（"+fmtTime(r.tAccelS)+" 後 β="+r.beta.toFixed(3)+"）";
+  $("rDist").innerHTML=fmt(r.xAccelM/AU,3)+' <span class="u">AU（'+fmt(r.xAccelM/1e9,2)+' 百萬 km）</span>';
+  $("rEnergy").textContent=fmtEnergy(r.laserJ);
+  $("rEff").innerHTML=fmt(r.efficiency*100,1)+' <span class="u">%</span>';
+  $("rTemp").innerHTML='<span class="'+(r.peakTempK>1500?"warn":"")+'">'+fmt(r.peakTempK,0)+' <span class="u">K（'+fmt(r.peakTempK-273.15,0)+' °C）</span></span>';
+  $("rDiff").innerHTML=fmt(r.diffLimitM/AU,3)+' <span class="u">AU</span>';
+  $("rKE").innerHTML=fmt(r.keJ/1e12,2)+' <span class="u">TJ（≈'+fmt(r.keJ/4.184e12,2)+' 千噸 TNT）</span>';
+  $("rEarth").innerHTML=fmt(r.earthTotalYr,1)+' <span class="u">年</span>';
+  $("rShip").innerHTML=fmt(r.shipTotalYr,1)+' <span class="u">年</span>';
+  $("rSignal").innerHTML=fmt(p.destLy,2)+' <span class="u">年</span>';
+  $("rGamma").textContent=r.gamma.toFixed(4);
+  const v=$("verdict");
+  if(r.reached&&r.peakTempK<=1500){v.innerHTML='<span class="ok">✔ 可達 '+fmt(p.targetBeta,3)+'c</span>，加速 '+fmtTime(r.tAccelS)+'、'+fmt(r.xAccelM/AU,3)+' AU 內完成；飛掠目的地約需 '+fmt(r.earthTotalYr,1)+' 年（地球系）。';}
+  else if(r.reached){v.innerHTML='<span class="warn">⚠ 速度可達，但帆面峰值溫度 '+fmt(r.peakTempK,0)+' K</span>，多數材料將熔化/燒蝕——需更高反射率或放射率。';}
+  else{v.innerHTML='<span class="warn">✘ 無法達到 '+fmt(p.targetBeta,3)+'c</span>：光束發散使推力衰減（攔截比例隨距離平方下降），最高僅 β≈'+r.beta.toFixed(3)+'。加大陣列口徑、縮短波長或加大帆面可改善。';}
+  draw(r);
+}
+function draw(r){
+  const cv=$("chart"),ctx=cv.getContext("2d");if(!ctx)return;
+  const W=cv.width,H=cv.height,padL=56,padR=16,padT=18,padB=42;
+  ctx.clearRect(0,0,W,H);
+  const pts=r.traj.filter(q=>q.x>0);
+  const xMax=Math.max(r.xAccelM/AU,1e-6);
+  const lo=-7,hi=Math.max(Math.log10(xMax),lo+1);
+  const X=au=>padL+(Math.log10(Math.max(au,1e-7))-lo)/(hi-lo)*(W-padL-padR);
+  const Y=v=>H-padB-v*(H-padT-padB);
+  ctx.strokeStyle="#26335c";ctx.fillStyle="#9aa7c7";ctx.font="12px system-ui";ctx.lineWidth=1;
+  for(let e=Math.ceil(lo);e<=hi;e++){const x=X(Math.pow(10,e));ctx.beginPath();ctx.moveTo(x,padT);ctx.lineTo(x,H-padB);ctx.stroke();
+    ctx.fillText("10"+sup(e),x-10,H-padB+16);}
+  ctx.fillText("AU",W-34,H-padB+16);
+  [0,0.25,0.5,0.75,1].forEach(v=>{ctx.beginPath();ctx.moveTo(padL,Y(v));ctx.lineTo(W-padR,Y(v));ctx.stroke();ctx.fillText(v.toFixed(2),14,Y(v)+4);});
+  // target beta dashed
+  ctx.strokeStyle="#ff7b7b";ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(padL,Y(state.targetBeta));ctx.lineTo(W-padR,Y(state.targetBeta));ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#ff7b7b";ctx.fillText("目標 β="+state.targetBeta,W-110,Y(state.targetBeta)-6);
+  const line=(get,color)=>{ctx.strokeStyle=color;ctx.lineWidth=2.4;ctx.beginPath();
+    pts.forEach((q,i)=>{const x=X(q.x/AU),y=Y(Math.min(1,get(q)));i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();};
+  line(q=>q.frac,"#6ee7ff"); line(q=>q.beta,"#ffd166");
+}
+function sup(e){const m={"-":"⁻","0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹"};return String(e).split("").map(c=>m[c]).join("")}
+
+const bind=(id,fn)=>$(id).addEventListener("input",e=>{fn(parseFloat(e.target.value));render()});
+bind("sPower",v=>state.powerW=Math.pow(10,v));
+bind("sArray",v=>state.arrayM=Math.pow(10,v));
+bind("sLambda",v=>state.lambdaNm=v);
+bind("sSail",v=>state.sailM=Math.pow(10,v));
+bind("sAreal",v=>state.arealGm2=Math.pow(10,v));
+bind("sChip",v=>state.chipG=Math.pow(10,v));
+bind("sRefl",v=>state.refl=v);
+bind("sEmis",v=>state.emis=v);
+bind("sBeta",v=>state.targetBeta=v);
+bind("sDest",v=>state.destLy=Math.pow(10,v));
+
+function syncSliders(){
+  $("sPower").value=Math.log10(state.powerW);$("sArray").value=Math.log10(state.arrayM);
+  $("sLambda").value=state.lambdaNm;$("sSail").value=Math.log10(state.sailM);
+  $("sAreal").value=Math.log10(state.arealGm2);$("sChip").value=Math.log10(state.chipG);
+  $("sRefl").value=state.refl;$("sEmis").value=state.emis;$("sBeta").value=state.targetBeta;
+  $("sDest").value=Math.log10(state.destLy);
+}
+const PRESETS={
+ starshot:{powerW:1e11,arrayM:4000,lambdaNm:1064,sailM:4,arealGm2:0.1,chipG:1,refl:0.99999,emis:0.5,targetBeta:0.2,destLy:4.246},
+ modest:{powerW:1e10,arrayM:1000,lambdaNm:1064,sailM:4,arealGm2:0.1,chipG:1,refl:0.999,emis:0.5,targetBeta:0.03,destLy:4.246},
+ giant:{powerW:1e12,arrayM:10000,lambdaNm:1064,sailM:10,arealGm2:0.05,chipG:10,refl:0.99999,emis:0.8,targetBeta:0.5,destLy:4.246},
+ heavy:{powerW:1e11,arrayM:4000,lambdaNm:1064,sailM:20,arealGm2:0.1,chipG:100,refl:0.99999,emis:0.5,targetBeta:0.05,destLy:4.246}
+};
+function applyPreset(name){Object.assign(state,PRESETS[name]);syncSliders();
+  document.querySelectorAll("#presets button").forEach(b=>b.classList.toggle("on",b.dataset.p===name));render();}
+document.querySelectorAll("#presets button").forEach(b=>b.addEventListener("click",()=>applyPreset(b.dataset.p)));
+document.querySelectorAll("#dests button").forEach(b=>b.addEventListener("click",()=>{
+  state.destLy=parseFloat(b.dataset.d);syncSliders();
+  document.querySelectorAll("#dests button").forEach(x=>x.classList.toggle("on",x===b));render();}));
+
+render();
+window.__app={state,gamma,photonForce,divergenceRad,spotRadiusM,interceptFraction,sailAreaM2,
+  totalMassKg,equilibriumTempK,kineticJ,cruiseTimes,simulate,applyPreset,PRESETS,
+  get last(){return last},consts:{C,AU,LY,SIGMA,G0}};
+</script>
+</body>
+</html>
